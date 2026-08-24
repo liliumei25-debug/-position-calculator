@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0b0f14" />
+  <title>合约仓位计算器</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #121821;
+      --panel-2: #0e141c;
+      --border: #243040;
+      --text: #f4f7fb;
+      --muted: #8e9aaa;
+      --accent: #f0b90b;
+      --accent-soft: rgba(240, 185, 11, 0.12);
+      --long: #19c784;
+      --long-soft: rgba(25, 199, 132, 0.12);
+      --short: #f6465d;
+      --short-soft: rgba(246, 70, 93, 0.12);
+      --danger: #ff6b7c;
+      --input: #0b1118;
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      background: var(--bg);
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      font-family:
+        Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei", Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top, rgba(240, 185, 11, 0.055), transparent 28rem),
+        var(--bg);
+      line-height: 1.5;
+    }
+
+    .page {
+      width: min(1080px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 34px 0 calc(34px + env(safe-area-inset-bottom));
+    }
+
+    .header {
+      margin-bottom: 22px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 18px rgba(240, 185, 11, 0.7);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 42px);
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(18, 24, 33, 0.98), rgba(14, 20, 28, 0.98));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .input-card {
+      padding: 22px;
+    }
+
+    .card-title {
+      margin: 0 0 18px;
+      font-size: 15px;
+      color: #d6dce5;
+      font-weight: 700;
+    }
+
+    .fields {
+      display: grid;
+      gap: 14px;
+    }
+
+    label {
+      display: grid;
+      gap: 8px;
+      font-size: 13px;
+      color: #b9c2cf;
+      font-weight: 600;
+    }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    input {
+      width: 100%;
+      height: 52px;
+      border: 1px solid #2a3747;
+      border-radius: 13px;
+      outline: none;
+      background: var(--input);
+      color: var(--text);
+      font: inherit;
+      font-size: 17px;
+      font-weight: 650;
+      padding: 0 76px 0 14px;
+      transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+      appearance: textfield;
+    }
+
+    input::-webkit-outer-spin-button,
+    input::-webkit-inner-spin-button {
+      appearance: none;
+      margin: 0;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      background: #0d141d;
+    }
+
+    .suffix {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #768497;
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .error {
+      min-height: 44px;
+      margin-top: 16px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(246, 70, 93, 0.25);
+      background: rgba(246, 70, 93, 0.08);
+      color: #ff98a6;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+    }
+
+    .result-card {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+    }
+
+    .result-empty {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      min-height: 330px;
+      color: #6f7d90;
+      text-align: center;
+      font-size: 14px;
+      padding: 24px;
+    }
+
+    .results {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      height: 100%;
+    }
+
+    .results.visible {
+      display: flex;
+    }
+
+    .direction-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .direction-label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .direction-badge {
+      min-width: 88px;
+      text-align: center;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+
+    .direction-badge.long {
+      color: var(--long);
+      background: var(--long-soft);
+      border: 1px solid rgba(25, 199, 132, 0.25);
+    }
+
+    .direction-badge.short {
+      color: var(--short);
+      background: var(--short-soft);
+      border: 1px solid rgba(246, 70, 93, 0.25);
+    }
+
+    .hero-result {
+      padding: 22px;
+      border-radius: 18px;
+      background:
+        linear-gradient(135deg, rgba(240, 185, 11, 0.16), rgba(240, 185, 11, 0.035));
+      border: 1px solid rgba(240, 185, 11, 0.28);
+    }
+
+    .hero-label {
+      color: #c5ad5d;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 7px;
+    }
+
+    .hero-value {
+      font-size: clamp(38px, 7vw, 58px);
+      line-height: 1.02;
+      letter-spacing: -0.045em;
+      font-weight: 850;
+      color: #fff3bd;
+      word-break: break-word;
+    }
+
+    .hero-unit {
+      margin-top: 7px;
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: .06em;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .metric {
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(11, 17, 24, 0.78);
+      border: 1px solid #202b39;
+      min-width: 0;
+    }
+
+    .metric-label {
+      color: #8794a7;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+
+    .metric-value {
+      color: #e7ecf3;
+      font-size: 17px;
+      font-weight: 760;
+      overflow-wrap: anywhere;
+    }
+
+    .metric small {
+      font-size: 11px;
+      color: #78869a;
+      margin-left: 3px;
+      font-weight: 700;
+    }
+
+    .liq-note {
+      margin-top: auto;
+      padding: 13px 14px;
+      border-radius: 13px;
+      background: rgba(255,255,255,0.025);
+      border: 1px solid #202b39;
+      color: #7f8ca0;
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .liq-note strong {
+      color: #c4ccd8;
+    }
+
+    .footer {
+      margin-top: 18px;
+      padding: 16px 18px;
+      border: 1px solid #1d2835;
+      border-radius: 16px;
+      color: #79879a;
+      background: rgba(11, 17, 24, 0.55);
+      font-size: 12px;
+      line-height: 1.75;
+    }
+
+    .local-only {
+      margin-top: 10px;
+      color: #627084;
+      font-size: 11px;
+    }
+
+    @media (max-width: 760px) {
+      .page {
+        width: min(100% - 22px, 620px);
+        padding-top: 22px;
+      }
+
+      .header {
+        margin-bottom: 16px;
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .input-card,
+      .result-card {
+        padding: 16px;
+        border-radius: 17px;
+      }
+
+      .fields {
+        gap: 12px;
+      }
+
+      input {
+        height: 50px;
+        font-size: 16px;
+      }
+
+      .result-empty {
+        min-height: 180px;
+      }
+
+      .hero-result {
+        padding: 18px;
+      }
+
+      .hero-value {
+        font-size: clamp(36px, 13vw, 50px);
+      }
+
+      .metrics {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 430px) {
+      .page {
+        width: calc(100% - 16px);
+      }
+
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+
+      h1 {
+        font-size: 30px;
+      }
+
+      .subtitle {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div class="eyebrow"><span class="dot"></span>USDT-M FUTURES TOOL</div>
+      <h1>合约仓位计算器</h1>
+      <p class="subtitle">固定风险，快速计算仓位</p>
+    </header>
+
+    <section class="layout" aria-label="合约仓位计算">
+      <div class="card input-card">
+        <h2 class="card-title">交易参数</h2>
+
+        <div class="fields">
+          <label>
+            开仓价格
+            <span class="input-wrap">
+              <input id="entryPrice" type="number" inputmode="decimal" step="any" min="0" placeholder="例如 60000" autocomplete="off" />
+              <span class="suffix">USDT</span>
+            </span>
+          </label>
+
+          <label>
+            止损价格
+            <span class="input-wrap">
+              <input id="stopPrice" type="number" inputmode="decimal" step="any" min="0" placeholder="例如 59000" autocomplete="off" />
+              <span class="suffix">USDT</span>
+            </span>
+          </label>
+
+          <label>
+            最大止损金额
+            <span class="input-wrap">
+              <input id="maxLoss" type="number" inputmode="decimal" step="any" min="0" value="10" autocomplete="off" />
+              <span class="suffix">USDT</span>
+            </span>
+          </label>
+
+          <label>
+            杠杆倍数
+            <span class="input-wrap">
+              <input id="leverage" type="number" inputmode="decimal" step="any" min="0" value="20" autocomplete="off" />
+              <span class="suffix">倍</span>
+            </span>
+          </label>
+        </div>
+
+        <div id="errorBox" class="error" role="alert" aria-live="polite">
+          请输入有效的开仓价格和止损价格。
+        </div>
+        <div class="local-only">所有计算仅在当前浏览器中完成，不连接账户，不上传输入数据。</div>
+      </div>
+
+      <div class="card result-card">
+        <div id="emptyState" class="result-empty">
+          输入开仓价格和止损价格后，结果会立即显示。
+        </div>
+
+        <div id="results" class="results" aria-live="polite">
+          <div class="direction-row">
+            <span class="direction-label">交易方向</span>
+            <span id="directionBadge" class="direction-badge">—</span>
+          </div>
+
+          <div class="hero-result">
+            <div class="hero-label">仓位价值</div>
+            <div id="positionValue" class="hero-value">0.00</div>
+            <div class="hero-unit">USDT</div>
+          </div>
+
+          <div class="metrics">
+            <div class="metric">
+              <div class="metric-label">预计占用保证金</div>
+              <div class="metric-value"><span id="marginValue">0.00</span><small>USDT</small></div>
+            </div>
+
+            <div class="metric">
+              <div class="metric-label">止损金额</div>
+              <div class="metric-value"><span id="lossValue">0.00</span><small>USDT</small></div>
+            </div>
+
+            <div class="metric">
+              <div class="metric-label">止损距离</div>
+              <div class="metric-value"><span id="stopDistance">0</span><small>%</small></div>
+            </div>
+
+            <div class="metric">
+              <div class="metric-label">预估爆仓价格</div>
+              <div class="metric-value"><span id="liquidationPrice">0</span><small>USDT · 预估</small></div>
+            </div>
+          </div>
+
+          <div class="liq-note">
+            <strong>预估爆仓价格仅用于快速参考。</strong>
+            实际爆仓价格会受到维持保证金率、保证金模式、追加保证金、资金费率和币安风险限额等因素影响，请以币安订单页面显示的数据为准。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      本工具仅用于仓位估算，不构成投资建议。计算结果未包含手续费、滑点、资金费率、维持保证金阶梯及币安下单限制。预估爆仓价格可能与实际价格存在差异，提交订单前请在币安再次核对。
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SAFE_LIMIT = Number.MAX_SAFE_INTEGER;
+
+      const els = {
+        entry: document.getElementById("entryPrice"),
+        stop: document.getElementById("stopPrice"),
+        loss: document.getElementById("maxLoss"),
+        leverage: document.getElementById("leverage"),
+        error: document.getElementById("errorBox"),
+        empty: document.getElementById("emptyState"),
+        results: document.getElementById("results"),
+        direction: document.getElementById("directionBadge"),
+        position: document.getElementById("positionValue"),
+        margin: document.getElementById("marginValue"),
+        lossValue: document.getElementById("lossValue"),
+        distance: document.getElementById("stopDistance"),
+        liquidation: document.getElementById("liquidationPrice")
+      };
+
+      function parsePositiveNumber(input, label) {
+        const raw = input.value.trim();
+
+        if (raw === "") {
+          return { ok: false, message: `${label}不能为空。` };
+        }
+
+        const value = Number(raw);
+
+        if (!Number.isFinite(value)) {
+          return { ok: false, message: `${label}必须是有效数字。` };
+        }
+
+        if (value <= 0) {
+          return { ok: false, message: `${label}必须大于 0。` };
+        }
+
+        if (Math.abs(value) > SAFE_LIMIT) {
+          return { ok: false, message: `${label}数值过大，超出浏览器可安全计算的范围。` };
+        }
+
+        return { ok: true, value };
+      }
+
+      function decimalPlaces(raw) {
+        const text = String(raw).trim().toLowerCase();
+        if (!text) return 0;
+
+        if (text.includes("e")) {
+          const [coefficient, exponentText] = text.split("e");
+          const exponent = Number(exponentText);
+          const decimals = (coefficient.split(".")[1] || "").length;
+          return Math.max(0, decimals - exponent);
+        }
+
+        return (text.split(".")[1] || "").length;
+      }
+
+      function formatMoney(value) {
+        return new Intl.NumberFormat("zh-CN", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }).format(value);
+      }
+
+      function formatPercent(value) {
+        return new Intl.NumberFormat("zh-CN", {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 4
+        }).format(value);
+      }
+
+      function formatPrice(value, referenceRaw) {
+        const inputDp = decimalPlaces(referenceRaw);
+        const abs = Math.abs(value);
+
+        let maxDp;
+        if (inputDp > 0) {
+          maxDp = Math.min(Math.max(inputDp, 2), 8);
+        } else if (abs >= 1000) {
+          maxDp = 2;
+        } else if (abs >= 1) {
+          maxDp = 4;
+        } else {
+          maxDp = 8;
+        }
+
+        return new Intl.NumberFormat("zh-CN", {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: maxDp
+        }).format(value);
+      }
+
+      function hideResults(message) {
+        els.results.classList.remove("visible");
+        els.empty.style.display = "grid";
+        els.error.textContent = message;
+      }
+
+      function showResults() {
+        els.results.classList.add("visible");
+        els.empty.style.display = "none";
+        els.error.textContent = "输入有效，结果已实时更新。";
+      }
+
+      function calculate() {
+        const entryResult = parsePositiveNumber(els.entry, "开仓价");
+        if (!entryResult.ok) return hideResults(entryResult.message);
+
+        const stopResult = parsePositiveNumber(els.stop, "止损价");
+        if (!stopResult.ok) return hideResults(stopResult.message);
+
+        const lossResult = parsePositiveNumber(els.loss, "最大止损金额");
+        if (!lossResult.ok) return hideResults(lossResult.message);
+
+        const leverageResult = parsePositiveNumber(els.leverage, "杠杆");
+        if (!leverageResult.ok) return hideResults(leverageResult.message);
+
+        const entry = entryResult.value;
+        const stop = stopResult.value;
+        const maxLoss = lossResult.value;
+        const leverage = leverageResult.value;
+
+        if (entry === stop) {
+          return hideResults("止损价不能与开仓价相同。");
+        }
+
+        const isLong = stop < entry;
+        const priceDifference = Math.abs(entry - stop);
+        const stopDistanceDecimal = priceDifference / entry;
+        const stopDistancePercent = stopDistanceDecimal * 100;
+
+        const positionValue = maxLoss * entry / priceDifference;
+        const margin = positionValue / leverage;
+        const liquidationPrice = isLong
+          ? entry * (1 - 1 / leverage)
+          : entry * (1 + 1 / leverage);
+
+        const outputs = [
+          priceDifference,
+          stopDistanceDecimal,
+          stopDistancePercent,
+          positionValue,
+          margin,
+          liquidationPrice
+        ];
+
+        if (outputs.some(v => !Number.isFinite(v) || Math.abs(v) > SAFE_LIMIT)) {
+          return hideResults("输入组合导致计算结果过大，超出浏览器可安全计算的范围。");
+        }
+
+
+        els.direction.textContent = isLong ? "做多" : "做空";
+        els.direction.className = `direction-badge ${isLong ? "long" : "short"}`;
+
+        els.position.textContent = formatMoney(positionValue);
+        els.margin.textContent = formatMoney(margin);
+        els.lossValue.textContent = formatMoney(maxLoss);
+        els.distance.textContent = formatPercent(stopDistancePercent);
+        els.liquidation.textContent = formatPrice(liquidationPrice, els.entry.value);
+
+        showResults();
+      }
+
+      [els.entry, els.stop, els.loss, els.leverage].forEach(input => {
+        input.addEventListener("input", calculate, { passive: true });
+        input.addEventListener("change", calculate, { passive: true });
+      });
+
+      calculate();
+    })();
+  </script>
+</body>
+</html>
